@@ -40,7 +40,7 @@ async function fetchJobSpy(
     results_wanted: 50,
     hours_old: hoursMap[datePosted] || 168,
     exclude_companies: Array.from(excludeCompanies),
-    exclude_locations: ['brazil', 'brasil'],
+    exclude_locations: ['brazil', 'brasil','br'],
     country: country || 'argentina',
   }
 
