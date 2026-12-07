@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Job Hunter · Postulación asistida",
+  "version": "0.1.0",
+  "description": "Completa formularios de postulación con tu perfil de Job Hunter. Vos revisás y enviás.",
+  "action": {
+    "default_title": "Job Hunter",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "http://localhost:3000/*",
+    "https://*.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.ashbyhq.com/*",
+    "https://*.workable.com/*",
+    "https://*.bamboohr.com/*",
+    "https://*.smartrecruiters.com/*",
+    "https://*.teamtailor.com/*",
+    "https://*.recruitee.com/*",
+    "https://*.breezy.hr/*",
+    "https://*.myworkdayjobs.com/*"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
+}

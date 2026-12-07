@@ -80,6 +80,13 @@ function PerfilPageContent() {
   const [linkedin_url, setLinkedinUrl] = useState("");
   const [github_url, setGithubUrl] = useState("");
   const [portfolio_url, setPortfolioUrl] = useState("");
+  // Datos que usa la extensión para completar formularios de postulación
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
+  const [englishLevel, setEnglishLevel] = useState("");
+  const [salaryExpectation, setSalaryExpectation] = useState("");
+  const [noticePeriod, setNoticePeriod] = useState("");
 
   const [coverLang, setCoverLang] = useState<"es" | "en">("en");
   const [coverES, setCoverES] = useState("");
@@ -115,6 +122,12 @@ function PerfilPageContent() {
       setLinkedinUrl(profile.linkedin_url ?? "");
       setGithubUrl(profile.github_url ?? "");
       setPortfolioUrl(profile.portfolio_url ?? "");
+      setPhone(profile.phone ?? "");
+      setCity(profile.city ?? "");
+      setCountry(profile.country ?? "");
+      setEnglishLevel(profile.english_level ?? "");
+      setSalaryExpectation(profile.salary_expectation ?? "");
+      setNoticePeriod(profile.notice_period ?? "");
       setCoverES(profile.cover_letter_es ?? "");
       setCoverEN(profile.cover_letter_en ?? "");
       setDmES(profile.dm_es ?? "");
@@ -361,7 +374,13 @@ function PerfilPageContent() {
           last_name: lastName,
           linkedin_url,
           github_url,
-          portfolio_url
+          portfolio_url,
+          phone,
+          city,
+          country,
+          english_level: englishLevel,
+          salary_expectation: salaryExpectation,
+          notice_period: noticePeriod,
         });
 
       if (profileError) throw profileError;
@@ -460,6 +479,34 @@ function PerfilPageContent() {
             <Field label="Portfolio URL">
               <input type="url" value={portfolio_url} onChange={(e) => setPortfolioUrl(e.target.value)} className={inputCls} placeholder="https://..." autoComplete="off" />
             </Field>
+            <div className="pt-4 border-t border-gray-100 dark:border-gray-800 space-y-4">
+              <div>
+                <p className="text-sm font-bold text-gray-900 dark:text-gray-100">Datos para postular</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  La extensión de Chrome completa los formularios de postulación con estos datos. Lo que dejes vacío no se llena.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Teléfono">
+                  <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} placeholder="+54 9 ..." />
+                </Field>
+                <Field label="Nivel de inglés">
+                  <input value={englishLevel} onChange={(e) => setEnglishLevel(e.target.value)} className={inputCls} placeholder="Ej: C1 (Advanced)" />
+                </Field>
+                <Field label="Ciudad">
+                  <input value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} placeholder="Ej: Santa Rosa, La Pampa" />
+                </Field>
+                <Field label="País">
+                  <input value={country} onChange={(e) => setCountry(e.target.value)} className={inputCls} placeholder="Argentina" />
+                </Field>
+                <Field label="Pretensión salarial" hint="Tal como querés que aparezca">
+                  <input value={salaryExpectation} onChange={(e) => setSalaryExpectation(e.target.value)} className={inputCls} placeholder="Ej: USD 3.500 / mes" />
+                </Field>
+                <Field label="Disponibilidad">
+                  <input value={noticePeriod} onChange={(e) => setNoticePeriod(e.target.value)} className={inputCls} placeholder="Ej: 2 semanas" />
+                </Field>
+              </div>
+            </div>
             <Field label="Email" hint="No se puede cambiar">
               <input value={userEmail} disabled className={`${inputCls} opacity-50 cursor-not-allowed`} />
             </Field>

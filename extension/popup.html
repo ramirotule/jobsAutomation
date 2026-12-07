@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Job Hunter</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #111827;
+        --muted: #6b7280;
+        --line: #e5e7eb;
+        --accent: #4f46e5;
+        --soft: #f3f4f6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111827;
+          --fg: #f3f4f6;
+          --muted: #9ca3af;
+          --line: #374151;
+          --accent: #818cf8;
+          --soft: #1f2937;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        width: 340px;
+        margin: 0;
+        padding: 14px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      h1 { margin: 0 0 2px; font-size: 14px; }
+      p { margin: 0; }
+      .muted { color: var(--muted); font-size: 12px; }
+      .stack { display: grid; gap: 8px; margin-top: 12px; }
+      button {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--soft);
+        color: var(--fg);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      #status { margin-top: 10px; min-height: 18px; }
+      #status.error { color: #dc2626; }
+      section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+      section h2 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+      ul { margin: 0; padding-left: 16px; }
+      li { margin: 2px 0; overflow-wrap: anywhere; }
+      details { margin-top: 12px; }
+      summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+      input {
+        width: 100%;
+        margin-top: 6px;
+        padding: 7px 9px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--fg);
+        font: inherit;
+      }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <h1>Postulación asistida</h1>
+    <p class="muted">Completa el formulario con tu perfil. Vos revisás y enviás.</p>
+
+    <div class="stack">
+      <button id="fill" class="primary">Completar este formulario</button>
+      <button id="draft" hidden>Redactar respuestas con IA</button>
+      <button id="track">Registrar postulación enviada</button>
+    </div>
+
+    <p id="status" class="muted"></p>
+
+    <section id="filled" hidden><h2>Completado</h2><ul></ul></section>
+    <section id="pending" hidden><h2>Te falta completar</h2><ul></ul></section>
+    <section id="questions" hidden><h2>Preguntas abiertas</h2><ul></ul></section>
+
+    <details>
+      <summary>Ajustes</summary>
+      <input id="appUrl" type="url" placeholder="http://localhost:3000" aria-label="URL de Job Hunter" />
+      <button id="saveUrl" style="margin-top: 6px">Guardar URL de Job Hunter</button>
+    </details>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
