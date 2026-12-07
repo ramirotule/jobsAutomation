@@ -2,49 +2,55 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  Bell,
+  BriefcaseBusiness,
+  LayoutDashboard,
+  MessageSquareText,
+  Send,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 
 interface NavLink {
   href: string;
   label: string;
-  icon: string;
+  icon: LucideIcon;
 }
 
-const NAV_LINKS: NavLink[] = [
-  { href: "/", label: "Dashboard", icon: "📊" },
-  { href: "/buscar-empleo", label: "Buscar Posts", icon: "🔍" },
-  { href: "/vacantes", label: "Buscar Trabajos", icon: "💼" },
-  { href: "/postulaciones", label: "Postulaciones", icon: "🚀" },
-  { href: "/configuracion", label: "Alertas", icon: "🔔" },
-  { href: "/perfil", label: "Perfil", icon: "🧑‍💻" },
+export const NAV_LINKS: NavLink[] = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/vacantes", label: "Vacantes", icon: BriefcaseBusiness },
+  { href: "/buscar-empleo", label: "Posts de LinkedIn", icon: MessageSquareText },
+  { href: "/postulaciones", label: "Postulaciones", icon: Send },
+  { href: "/configuracion", label: "Alertas", icon: Bell },
+  { href: "/perfil", label: "Perfil", icon: UserRound },
 ];
+
+export function isActivePath(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
 
 export function SidebarLinks() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex-1 px-3 py-4 space-y-1">
-      {NAV_LINKS.map((link) => {
-        const isActive = link.href === "/" 
-          ? pathname === "/" 
-          : pathname.startsWith(link.href);
-          
+    <nav className="flex-1 px-3 py-4 space-y-0.5">
+      {NAV_LINKS.map(({ href, label, icon: Icon }) => {
+        const active = isActivePath(pathname, href);
         return (
           <Link
-            key={link.href}
-            href={link.href}
-            className={`group flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ease-out ${
-              isActive
-                ? "bg-indigo-600 text-white scale-[1.02]"
-                : "text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-800 hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow-sm"
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              active
+                ? "bg-white dark:bg-gray-800 text-primary-700 dark:text-primary-300 shadow-sm ring-1 ring-gray-200 dark:ring-gray-700"
+                : "text-gray-600 dark:text-gray-400 hover:bg-white/70 dark:hover:bg-gray-800/60 hover:text-gray-900 dark:hover:text-gray-100"
             }`}
           >
-            <span className={`text-xl transition-transform duration-300 ${isActive ? "scale-110" : "group-hover:scale-110"}`}>
-              {link.icon}
-            </span>
-            <span className="tracking-tight">{link.label}</span>
-            {isActive && (
-              <div className="ml-auto w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-            )}
+            <Icon className="size-4 shrink-0" strokeWidth={active ? 2.25 : 1.75} />
+            <span>{label}</span>
           </Link>
         );
       })}

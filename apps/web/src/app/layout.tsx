@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Fraunces, Outfit } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import { createClient } from "@/utils/supabase/server";
@@ -12,7 +12,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { MobileMenuDrawer } from "@/components/MobileMenuDrawer";
 import { ApifyUsageBadge } from "@/components/ApifyUsageBadge";
 
-const inter = Inter({ subsets: ["latin"] });
+const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces" });
+const fontClasses = `${outfit.variable} ${fraunces.variable} font-sans`;
 
 export const metadata: Metadata = {
   title: "Job Hunter — Ramiro Toulemonde",
@@ -44,7 +46,7 @@ export default async function RootLayout({
             }}
           />
         </head>
-        <body className={`${inter.className} bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100`}>
+        <body className={`${fontClasses} bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100`}>
           <ThemeProvider>
             <main className="min-h-screen">{children}</main>
           </ThemeProvider>
@@ -75,7 +77,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${inter.className} bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 overflow-x-hidden`}
+        className={`${fontClasses} bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 overflow-x-hidden`}
         suppressHydrationWarning
       >
         <ThemeProvider>
@@ -85,15 +87,15 @@ export default async function RootLayout({
             {/* ── Mobile top header ──────────────────────────────── */}
             <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between px-4">
               <MobileMenuDrawer firstName={firstName} lastName={lastName} />
-              <span className="font-bold text-gray-900 dark:text-gray-100 text-sm">Job Hunter</span>
+              <span className="font-heading font-semibold text-gray-900 dark:text-gray-100">Job Hunter</span>
               <div className="w-9" />{/* spacer to keep title centered */}
             </header>
 
             {/* ── Desktop sidebar ───────────────────────────────── */}
-            <aside className="hidden lg:flex w-56 bg-gray-100 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 fixed inset-y-0 left-0 flex-col">
+            <aside className="hidden lg:flex w-56 bg-gray-100/70 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 fixed inset-y-0 left-0 flex-col">
               <div className="px-6 py-5 border-b border-gray-200 dark:border-gray-800">
-                <span className="font-bold text-gray-900 dark:text-gray-100 text-sm">Job Hunter</span>
-                <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">v1.0 · MVP</span>
+                <span className="font-heading font-semibold text-lg text-gray-900 dark:text-gray-100">Job Hunter</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">Argentina y LATAM, remoto</span>
                 <ApifyUsageBadge className="mt-2" />
               </div>
 
@@ -120,7 +122,7 @@ export default async function RootLayout({
 
             {/* ── Main content ──────────────────────────────────── */}
             {/* pt-14 = mobile top header height */}
-            <main className="flex-1 ml-0 lg:ml-56 min-h-screen pt-14 lg:pt-0">
+            <main className="flex-1 min-w-0 ml-0 lg:ml-56 min-h-screen pt-14 lg:pt-0">
               {children}
             </main>
           </div>

@@ -12,14 +12,16 @@ import {
 import { saveApplication, getApplications } from "@/lib/applications";
 import { AlertModal, ConfirmModal } from "@/components/Modal";
 import type { JobPost, JobFilters } from "@/types";
+import { comparePriority, regionOf, verdictOf, REGION_LABELS, VERDICT_STYLES } from "@/lib/verdict";
 
 const TODAY = new Date().toISOString().split("T")[0];
 
-type SortOption = "newest" | "oldest" | "best_match";
+type SortOption = "priority" | "newest" | "oldest" | "best_match";
 const SORT_LABELS: Record<SortOption, string> = {
+  priority: "Argentina primero",
   newest: "Más reciente",
   oldest: "Más antiguo",
-  best_match: "Best match",
+  best_match: "Mejor match",
 };
 
 export default function VacantesPage() {
@@ -31,7 +33,7 @@ export default function VacantesPage() {
   const [filters, setFilters] = useState<JobFilters>({});
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
-  const [sort, setSort] = useState<SortOption>("newest");
+  const [sort, setSort] = useState<SortOption>("priority");
   const [deleting, setDeleting] = useState<string | null>(null);
   const [clearingAll, setClearingAll] = useState(false);
   const [isScraping, setIsScraping] = useState<string | null>(null);
@@ -588,6 +590,7 @@ export default function VacantesPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {[...jobs]
                   .sort((a, b) => {
+                    if (sort === "priority") return comparePriority(a, b);
                     if (sort === "best_match") {
                       const scoreA = a.matchScore ?? -2;
                       const scoreB = b.matchScore ?? -2;
@@ -703,6 +706,8 @@ function JobCard({
 }) {
   const router = useRouter();
   const [showMuteMenu, setShowMuteMenu] = useState(false);
+  const verdict = verdictOf(job);
+  const region = regionOf(job);
 
 
   return (
@@ -748,6 +753,11 @@ function JobCard({
             <h3 className="font-bold text-gray-900 text-sm leading-snug group-hover:text-indigo-600 transition-colors flex-1 ">
               {job.title}
             </h3>
+            {verdict && (
+              <span className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full ${VERDICT_STYLES[verdict]}`}>
+                {verdict}
+              </span>
+            )}
             {job.matchScore != null && job.matchScore >= 0 && (
               <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                 job.matchScore >= 80 ? 'bg-green-50 text-green-600' :
@@ -780,6 +790,9 @@ function JobCard({
         </div>
 
         <div className="flex flex-wrap gap-1.5 pl-8">
+          {region !== "otra" && (
+            <Tag variant="green">{REGION_LABELS[region]}</Tag>
+          )}
           {job.source && (
             <Tag variant="gray">{job.source}</Tag>
           )}
@@ -819,7 +832,7 @@ function JobCard({
                   window.focus();
                 }
               }}
-              className="flex-1 text-center text-[11px] font-bold py-3 rounded-xl bg-[#0a66c2] text-white hover:bg-[#004182] transition-all active:scale-95"
+              className="flex-1 text-center text-[11px] font-bold py-3 rounded-xl border border-gray-200 bg-white text-gray-800 hover:bg-gray-50 transition-all active:scale-95"
             >
               Ver empleo
             </button>
@@ -948,6 +961,11 @@ const SOURCE_OPTIONS = [
   { value: 'indeed', label: 'Indeed' },
   { value: 'glassdoor', label: 'Glassdoor' },
   { value: 'google', label: 'Google' },
+  { value: 'himalayas', label: 'Himalayas' },
+  { value: 'getonboard', label: 'Get on Board' },
+  { value: 'remotive', label: 'Remotive' },
+  { value: 'remoteok', label: 'Remote OK' },
+  { value: 'weworkremotely', label: 'We Work Remotely' },
 ];
 
 function JobSearchModal({

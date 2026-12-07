@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { LayoutGrid, List } from "lucide-react";
+import { ApplicationKanban } from "@/components/ApplicationKanban";
 import {
   getApplications,
+  updateApplication,
   deleteApplication,
   bulkUpdateApplicationStatus,
   STATUS_LABELS,
@@ -37,10 +40,31 @@ export default function PostulacionesPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isUpdating, setIsUpdating] = useState(false);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
+  const [view, setView] = useState<"list" | "board">("list");
 
   useEffect(() => {
     getApplications().then(setApps);
+    try {
+      if (localStorage.getItem("postulaciones:view") === "board") setView("board");
+    } catch { /* ignore */ }
   }, []);
+
+  const changeView = (next: "list" | "board") => {
+    setView(next);
+    try { localStorage.setItem("postulaciones:view", next); } catch { /* ignore */ }
+  };
+
+  // Optimistic: the card moves right away and rolls back if the save fails.
+  const changeStatus = async (id: string, status: AppStatus) => {
+    const previous = apps;
+    setApps((list) => list.map((app) => (app.id === id ? { ...app, status } : app)));
+    try {
+      await updateApplication(id, { status });
+    } catch {
+      setApps(previous);
+      setAlertMsg("No se pudo cambiar el estado.");
+    }
+  };
 
   const filtered =
     filter === "all" ? apps : apps.filter((a) => a.status === filter);
@@ -178,7 +202,7 @@ export default function PostulacionesPage() {
       )}
 
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 overflow-x-hidden">
-        <div className="max-w-4xl mx-auto px-4 py-5 lg:py-8 pb-32">
+        <div className={`${view === "board" ? "max-w-7xl" : "max-w-4xl"} mx-auto px-4 py-5 lg:py-8 pb-32`}>
 
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
@@ -188,9 +212,27 @@ export default function PostulacionesPage() {
                 {apps.length} registro{apps.length !== 1 ? "s" : ""}
               </p>
             </div>
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+            <div className="flex rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-0.5" role="group" aria-label="Vista">
+              {([["list", "Lista", List], ["board", "Tablero", LayoutGrid]] as const).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  onClick={() => changeView(value)}
+                  aria-pressed={view === value}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                    view === value
+                      ? "bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900"
+                      : "text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"
+                  }`}
+                >
+                  <Icon className="size-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
             <Link
               href="/postulaciones/nueva"
-              className="self-start sm:self-auto text-sm bg-green-600 text-white font-bold px-4 py-2.5 rounded-xl hover:bg-green-700 transition-all flex items-center gap-2 active:scale-95"
+              className=" text-sm bg-green-600 text-white font-bold px-4 py-2.5 rounded-xl hover:bg-green-700 transition-all flex items-center gap-2 active:scale-95"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -198,6 +240,7 @@ export default function PostulacionesPage() {
               </svg>
               Nueva
             </Link>
+            </div>
           </div>
 
           {/* Search + sort bar */}
@@ -297,6 +340,8 @@ export default function PostulacionesPage() {
                 </button>
               )}
             </div>
+          ) : view === "board" ? (
+            <ApplicationKanban apps={searched} onStatus={changeStatus} />
           ) : (
             <div className="flex flex-col gap-3">
               {visible.map((app) => (

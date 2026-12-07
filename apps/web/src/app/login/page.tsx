@@ -16,7 +16,7 @@ export default function LoginPage() {
         <AuthForm />
         
         <p className="text-center text-xs text-slate-400 dark:text-slate-600 mt-8">
-          &copy; {new Date().getFullYear()} Ramiro Toulemonde · MVP
+          &copy; {new Date().getFullYear()} Ramiro Toulemonde
         </p>
       </div>
     </div>

@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  body {
+    background-color: theme('colors.gray.50');
+    -webkit-font-smoothing: antialiased;
+  }
+  .dark body {
+    background-color: theme('colors.gray.950');
+  }
+  h1 {
+    font-family: theme('fontFamily.heading');
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background-color: theme('colors.primary.100');
+  }
+}
+
 @layer utilities {
   .scrollbar-none {
     -ms-overflow-style: none;
