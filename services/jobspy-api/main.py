@@ -1,10 +1,13 @@
 import os
+import re
 from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from jobspy import scrape_jobs
 from jobspy.jobs import Country
 import pandas as pd
+
+from boards import BOARDS, search_boards
 
 # python-jobspy's Country enum only covers ~65 countries. When scraping
 # worldwide-remote, LinkedIn's own per-listing location parser
@@ -48,7 +51,10 @@ def verify_api_key(x_api_key: str = Header(default="")):
 
 class SearchRequest(BaseModel):
     query: str = Field(default="frontend developer", description="Job title or search term")
-    sites: list[str] = Field(default=["linkedin", "indeed", "glassdoor"], description="Sites to scrape")
+    sites: list[str] = Field(
+        default=["linkedin", "indeed", "glassdoor"],
+        description="Sites to search: linkedin, indeed, glassdoor, google, himalayas, getonboard, remotive, remoteok, weworkremotely",
+    )
     location: str = Field(default="Remote", description="Location filter")
     is_remote: bool = Field(default=True, description="Remote jobs only")
     results_wanted: int = Field(default=50, ge=5, le=100, description="Max results per site")
@@ -92,7 +98,9 @@ def _location_excluded(location: str, job_url: str, exclude_names: list[str]) ->
     """
     loc = (location or "").lower()
     for name in exclude_names:
-        if name and name in loc:
+        # Whole-word match: a bare substring test made the "br" abbreviation
+        # also hit "hybrid", "Cambridge", "Gibraltar", etc.
+        if name and re.search(rf"(?<![a-z]){re.escape(name)}(?![a-z])", loc):
             return True
 
     codes = {_COUNTRY_CODES[n] for n in exclude_names if n in _COUNTRY_CODES}
@@ -105,6 +113,34 @@ def _location_excluded(location: str, job_url: str, exclude_names: list[str]) ->
 
     url = (job_url or "").lower()
     return any(f"{code}.indeed.com" in url for code in codes)
+
+
+# Words that exist in Portuguese but not in Spanish or English. Location alone
+# is not enough: Brazilian companies post Portuguese-language listings under
+# "Latin America", "Remote" or even "Argentina". Mirrors
+# apps/web/src/lib/regionFilter.ts — keep both in sync.
+_PORTUGUESE_MARKERS = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\bvocês?\b", r"\bnão\b", r"ção\b", r"ções\b", r"\btambém\b",
+        r"\bconhecimentos?\b", r"\bexperiência\b", r"\bdesenvolv", r"\bvagas?\b",
+        r"\bbenefícios\b", r"\boportunidade\b", r"\btrabalho\b", r"\bpessoas?\b",
+        r"\bequipe\b", r"\bsalário\b", r"\binglês\b", r"\banos de\b",
+        r"\bsênior\b", r"\bpleno\b", r"\bengenheir[oa]\b",
+    )
+]
+_PORTUGUESE_TITLE = re.compile(
+    r"\b(desenvolvedor|desenvolvedora|desenvolvimento|engenheir[oa]|engenharia|pessoa|sênior|pleno|vaga|estágio)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_portuguese(title: str, description: str) -> bool:
+    """True if the listing is written in Portuguese (title word or 3+ markers in the body)."""
+    if _PORTUGUESE_TITLE.search(title or ""):
+        return True
+    sample = f"{title or ''}\n{(description or '')[:6000]}"
+    return sum(1 for marker in _PORTUGUESE_MARKERS if marker.search(sample)) >= 3
 
 
 class JobResult(BaseModel):
@@ -136,7 +172,10 @@ def search_jobs(req: SearchRequest):
         google_selected = "google" in sites_lower
         # LinkedIn + Glassdoor share one location-based call. Indeed and Google
         # each need their own call shape, so they're handled separately.
-        batch_sites = [s for s in sites_lower if s not in ("indeed", "google")]
+        # Remote job boards with public feeds (Himalayas, Get on Board, ...) are
+        # fetched by boards.py and come back already screened by region.
+        board_sites = [s for s in sites_lower if s in BOARDS]
+        batch_sites = [s for s in sites_lower if s not in ("indeed", "google") and s not in BOARDS]
 
         # Scoping to one country turns the Indeed loop below from 11 sequential
         # scrapes into 1 — this is the main lever for search latency.
@@ -202,6 +241,11 @@ def search_jobs(req: SearchRequest):
                 except Exception as e:
                     print(f"[Indeed:{country}] skipped due to error: {e}")
 
+        if board_sites:
+            board_rows = search_boards(board_sites, req.query, req.hours_old)
+            if board_rows:
+                dataframes.append(pd.DataFrame(board_rows))
+
         df = pd.concat(dataframes, ignore_index=True) if dataframes else pd.DataFrame()
 
         if df.empty:
@@ -217,6 +261,10 @@ def search_jobs(req: SearchRequest):
             title = _clean(row, "title")
             company = _clean(row, "company")
             location = _clean(row, "location")
+            # LinkedIn often leaves the location blank; the search was scoped to
+            # batch_location, so that is where the job is offered.
+            if not location and _clean(row, "site") in batch_sites:
+                location = batch_location
 
             if not title:
                 continue
@@ -236,6 +284,11 @@ def search_jobs(req: SearchRequest):
             location_lower = location.lower()
             if _location_excluded(location, _clean(row, "job_url"), exclude_locations_lower):
                 continue
+
+            # Exclude Portuguese-language listings wherever they are located.
+            if "brazil" in exclude_locations_lower or "brasil" in exclude_locations_lower:
+                if _is_portuguese(title, _clean(row, "description")):
+                    continue
 
             # Detect remote honestly, per row: prefer jobspy's own is_remote column
             # (populated from the site's own data when available). LinkedIn never
@@ -287,7 +340,12 @@ def search_jobs(req: SearchRequest):
                 "salary_max": salary_max,
                 "salary_currency": salary_currency,
                 "required_skills": skills,
+                "region": _clean(row, "region") or _region_of(location, title),
             })
+
+        # Argentina first, then LatAm, then everything else. Stable, so each
+        # group keeps the order the sites returned.
+        results.sort(key=lambda job: _REGION_ORDER.get(job["region"], 3))
 
         return {"success": True, "count": len(results), "data": results}
 
@@ -308,6 +366,21 @@ KNOWN_SKILLS = [
     "figma", "storybook", "redux", "zustand", "expo",
     "firebase", "supabase", "vercel", "ci/cd", "agile", "scrum",
 ]
+
+
+_REGION_ORDER = {"argentina": 0, "latam": 1, "global": 2}
+_ARGENTINA_RE = re.compile(r"\b(argentina|buenos aires|caba|c[oó]rdoba|rosario|mendoza|santa fe)\b", re.IGNORECASE)
+_LATAM_RE = re.compile(r"\b(latam|latin america|latinoam[eé]rica|am[eé]rica latina|south america)\b", re.IGNORECASE)
+
+
+def _region_of(location: str, title: str) -> str:
+    """Region for JobSpy rows, which do not come pre-classified like the boards."""
+    text = f"{location} {title}"
+    if _ARGENTINA_RE.search(text):
+        return "argentina"
+    if _LATAM_RE.search(text):
+        return "latam"
+    return "other"
 
 
 def _extract_skills(text: str) -> list[str]:

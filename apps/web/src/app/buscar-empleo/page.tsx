@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { getApplications, saveApplication, type StoredApplication } from "@/lib/applications";
 import { getIgnoredPostKeys, ignorePostRemote, clearIgnoredPostsRemote } from "@/lib/ignoredPosts";
+import { splitByRegion } from "@/lib/regionFilter";
+import { isHiringPost } from "@/lib/hiringFilter";
 import { ConfirmModal } from "@/components/Modal";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -335,6 +337,27 @@ function filterIgnored(posts: LIPost[], ignored: Set<string>): LIPost[] {
   return posts.filter((p) => !ignored.has(postKey(p)));
 }
 
+// Posts written in Portuguese or aimed only at Brazil never reach the list.
+function postRegionText(post: LIPost): string {
+  return `${post.content ?? post.text ?? ""}\n${post.author?.headline ?? ""}`;
+}
+
+function dropBrazil(posts: LIPost[]): LIPost[] {
+  return splitByRegion(posts, postRegionText).kept;
+}
+
+// Only posts where someone is hiring: drops personal projects ("hice una app…")
+// and people looking for a job ("open to work").
+const ONLY_HIRING_KEY = "li-only-hiring";
+
+function loadOnlyHiring(): boolean {
+  try { return localStorage.getItem(ONLY_HIRING_KEY) !== "false"; } catch { return true; }
+}
+
+function keepHiring(posts: LIPost[], onlyHiring: boolean): LIPost[] {
+  return onlyHiring ? posts.filter((post) => isHiringPost(post.content ?? post.text ?? "")) : posts;
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function BuscarEmpleoPage() {
   const router = useRouter();
@@ -357,6 +380,9 @@ export default function BuscarEmpleoPage() {
   const [dmTemplate, setDmTemplate] = useState<{ es: string; en: string } | null>(null);
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
   const [ignoredCount, setIgnoredCount] = useState(0);
+  const [brazilCount, setBrazilCount] = useState(0);
+  const [notHiringCount, setNotHiringCount] = useState(0);
+  const [onlyHiring, setOnlyHiring] = useState(true);
   const [applications, setApplications] = useState<StoredApplication[]>([]);
 
   const pollRef = useRef<NodeJS.Timeout | null>(null);
@@ -402,12 +428,15 @@ export default function BuscarEmpleoPage() {
       if (cache?.results?.length) {
         setQuery(cache.query ?? "frontend developer React");
         setMaxResults(cache.maxResults ?? 50);
-        const filteredResults = filterIgnored(cache.results, ign);
+        const hiringOnly = loadOnlyHiring();
+        setOnlyHiring(hiringOnly);
+        const clean = (posts: LIPost[]) => keepHiring(dropBrazil(filterIgnored(posts, ign)), hiringOnly);
+        const filteredResults = clean(cache.results);
         setResults(filteredResults);
         setFiltered({
-          relevant: filterIgnored(cache.filtered?.relevant ?? filteredResults, ign),
-          review:   filterIgnored(cache.filtered?.review   ?? [], ign),
-          discarded:filterIgnored(cache.filtered?.discarded ?? [], ign),
+          relevant: clean(cache.filtered?.relevant ?? cache.results),
+          review:   clean(cache.filtered?.review   ?? []),
+          discarded:clean(cache.filtered?.discarded ?? []),
         });
         setScores(cache.scores ?? {});
         setSort(cache.sort ?? "newest");
@@ -476,8 +505,13 @@ export default function BuscarEmpleoPage() {
           if (statusData.status === "SUCCEEDED") {
             const raw: LIPost[] = statusData.data || [];
             // Filter out permanently ignored posts
-            const all = filterIgnored(raw, ignored);
-            setIgnoredCount(raw.length - all.length);
+            const notIgnored = filterIgnored(raw, ignored);
+            setIgnoredCount(raw.length - notIgnored.length);
+            // Drop Portuguese-language and Brazil-only posts before anything else sees them
+            const inRegion = dropBrazil(notIgnored);
+            setBrazilCount(notIgnored.length - inRegion.length);
+            const all = keepHiring(inRegion, onlyHiring);
+            setNotHiringCount(inRegion.length - all.length);
             setResults(all);
 
             const terms = config?.blacklist_terms ?? [];
@@ -721,6 +755,24 @@ export default function BuscarEmpleoPage() {
           </div>
         </form>
 
+        <label className="flex items-start gap-2.5 -mt-2 mb-4 px-1 text-sm text-gray-600 dark:text-gray-400 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={onlyHiring}
+            onChange={(e) => {
+              setOnlyHiring(e.target.checked);
+              try { localStorage.setItem(ONLY_HIRING_KEY, String(e.target.checked)); } catch { /* ignore */ }
+            }}
+            className="mt-0.5 w-4 h-4 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span>
+            Solo posts de reclutadores y empresas que contratan
+            <span className="block text-xs text-gray-400 dark:text-gray-500">
+              Oculta proyectos personales y gente buscando trabajo. Se aplica en la próxima búsqueda.
+            </span>
+          </span>
+        </label>
+
         {/* Status */}
         {status && (
           <div className="flex items-center gap-4 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800 rounded-2xl px-5 py-4 mb-4">
@@ -836,6 +888,22 @@ export default function BuscarEmpleoPage() {
                   </button>
                 ))}
                 <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500 font-medium">{activePosts.length} posts</span>
+                {brazilCount > 0 && (
+                  <span
+                    title="Posts en portugués o solo para Brasil, ocultos automáticamente"
+                    className="shrink-0 text-xs text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1"
+                  >
+                    {brazilCount} de Brasil ocultos
+                  </span>
+                )}
+                {notHiringCount > 0 && (
+                  <span
+                    title="Posts sin oferta laboral: proyectos personales, gente buscando trabajo, contenido técnico"
+                    className="shrink-0 text-xs text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1"
+                  >
+                    {notHiringCount} sin oferta ocultos
+                  </span>
+                )}
                 {(ignored.size > 0 || ignoredCount > 0) && (
                   <span className="shrink-0 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1">
                     <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
