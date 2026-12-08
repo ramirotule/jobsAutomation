@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import type { Seniority, Modality } from "@/types";
 import { searchITTerms, type ITTerm } from "@/lib/it-terms-dictionary";
+import ApplicationAnswersPanel from "@/components/ApplicationAnswersPanel";
 
 interface ProfileForm {
   title: string;
@@ -48,7 +49,7 @@ function PerfilPageContent() {
   const [savedCv, setSavedCv] = useState(false);
   const [savedKit, setSavedKit] = useState(false);
 
-  const validTabs = ["perfil", "cv", "kit", "cuenta", "tokens"] as const;
+  const validTabs = ["perfil", "cv", "kit", "respuestas", "cuenta", "tokens"] as const;
   type Tab = typeof validTabs[number];
   const initialTab = (validTabs as readonly string[]).includes(searchParams.get("tab") ?? "")
     ? (searchParams.get("tab") as Tab)
@@ -445,6 +446,7 @@ function PerfilPageContent() {
             { key: "tokens", label: "Tokens" },
             { key: "cv", label: "Mi CV" },
             { key: "kit", label: "Kit Postulación" },
+            { key: "respuestas", label: "Respuestas" },
           ].map((tab) => (
             <button
               key={tab.key}
@@ -527,6 +529,8 @@ function PerfilPageContent() {
             </div>
           </div>
         )}
+
+        {activeTab === "respuestas" && <ApplicationAnswersPanel onToast={showToast} />}
 
         {activeTab === "perfil" && (
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-4 sm:p-6 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">

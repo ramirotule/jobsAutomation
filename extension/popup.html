@@ -6,37 +6,39 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: #ffffff;
-        --fg: #111827;
-        --muted: #6b7280;
-        --line: #e5e7eb;
-        --accent: #4f46e5;
-        --soft: #f3f4f6;
+        --bg: #f7f4ec;
+        --fg: #221e1a;
+        --muted: #7d7466;
+        --line: #e3ddd0;
+        --accent: #2f5e45;
+        --accent-fg: #ffffff;
+        --soft: #efebe1;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #111827;
-          --fg: #f3f4f6;
-          --muted: #9ca3af;
-          --line: #374151;
-          --accent: #818cf8;
-          --soft: #1f2937;
+          --bg: #1a1917;
+          --fg: #f2efe8;
+          --muted: #a39d90;
+          --line: #3a3732;
+          --accent: #84b99c;
+          --accent-fg: #10201a;
+          --soft: #26241f;
         }
       }
       * { box-sizing: border-box; }
       body {
-        width: 340px;
+        width: 360px;
         margin: 0;
         padding: 14px;
         background: var(--bg);
         color: var(--fg);
         font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
       }
-      h1 { margin: 0 0 2px; font-size: 14px; }
+      h1 { margin: 0 0 2px; font-size: 15px; }
       p { margin: 0; }
       .muted { color: var(--muted); font-size: 12px; }
       .stack { display: grid; gap: 8px; margin-top: 12px; }
-      button {
+      button, select {
         width: 100%;
         padding: 9px 12px;
         border: 1px solid var(--line);
@@ -47,14 +49,17 @@
         font-weight: 600;
         cursor: pointer;
       }
-      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+      button.link { width: auto; margin-top: 6px; padding: 5px 10px; font-size: 12px; }
       button:disabled { opacity: 0.5; cursor: default; }
       #status { margin-top: 10px; min-height: 18px; }
-      #status.error { color: #dc2626; }
+      #status.error { color: #c2410c; }
       section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-      section h2 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+      section h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+      section h2::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--dot); }
       ul { margin: 0; padding-left: 16px; }
       li { margin: 2px 0; overflow-wrap: anywhere; }
+      li b { font-weight: 600; }
       details { margin-top: 12px; }
       summary { cursor: pointer; color: var(--muted); font-size: 12px; }
       input {
@@ -67,29 +72,47 @@
         color: var(--fg);
         font: inherit;
       }
+      label.field { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+      label.field select { margin-top: 4px; font-weight: 500; }
       [hidden] { display: none !important; }
     </style>
   </head>
   <body>
     <h1>Postulación asistida</h1>
-    <p class="muted">Completa el formulario con tu perfil. Vos revisás y enviás.</p>
+    <p class="muted">Completa el formulario con tu perfil y tus respuestas. Vos revisás y enviás.</p>
 
     <div class="stack">
       <button id="fill" class="primary">Completar este formulario</button>
-      <button id="draft" hidden>Redactar respuestas con IA</button>
-      <button id="track">Registrar postulación enviada</button>
     </div>
 
     <p id="status" class="muted"></p>
+    <button id="openApp" class="link" hidden>Abrir Job Hunter</button>
 
-    <section id="filled" hidden><h2>Completado</h2><ul></ul></section>
-    <section id="pending" hidden><h2>Te falta completar</h2><ul></ul></section>
-    <section id="questions" hidden><h2>Preguntas abiertas</h2><ul></ul></section>
+    <section id="filled" style="--dot: #22c55e" hidden><h2>Completado con tu perfil</h2><ul></ul></section>
+    <section id="saved" style="--dot: #3b82f6" hidden><h2>Respuestas que ya diste antes</h2><ul></ul></section>
+    <section id="manual" style="--dot: #f59e0b" hidden><h2>Elegí vos en el desplegable</h2><ul></ul></section>
+    <section id="pending" style="--dot: #f59e0b" hidden><h2>Te falta completar</h2><ul></ul></section>
+
+    <section>
+      <p class="muted">Cuando termines de revisar, <b>antes de enviar</b>:</p>
+      <div class="stack" style="margin-top: 8px">
+        <button id="track">Guardar mis respuestas y registrar postulación</button>
+      </div>
+      <p class="muted" style="margin-top: 6px">Así la próxima vez completa solas las preguntas que ya contestaste.</p>
+    </section>
 
     <details>
       <summary>Ajustes</summary>
-      <input id="appUrl" type="url" placeholder="http://localhost:3000" aria-label="URL de Job Hunter" />
-      <button id="saveUrl" style="margin-top: 6px">Guardar URL de Job Hunter</button>
+      <label class="field">
+        Job Hunter
+        <select id="appTarget">
+          <option value="https://buscatrabajo.vercel.app">Producción (buscatrabajo.vercel.app)</option>
+          <option value="http://localhost:3000">Local (localhost:3000)</option>
+          <option value="custom">Otra URL…</option>
+        </select>
+      </label>
+      <input id="appUrl" type="url" placeholder="https://..." aria-label="URL de Job Hunter" hidden />
+      <button id="saveUrl" style="margin-top: 8px">Guardar</button>
     </details>
 
     <script src="popup.js"></script>

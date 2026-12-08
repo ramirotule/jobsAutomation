@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Hunter · Postulación asistida",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Completa formularios de postulación con tu perfil de Job Hunter. Vos revisás y enviás.",
   "action": {
     "default_title": "Job Hunter",
@@ -12,6 +12,7 @@
   },
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": [
+    "https://buscatrabajo.vercel.app/*",
     "http://localhost:3000/*",
     "https://*.greenhouse.io/*",
     "https://jobs.lever.co/*",

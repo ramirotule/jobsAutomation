@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createClient } from '@/utils/supabase/server'
+import { normalizePrefs, normalizeSavedAnswers } from '@/lib/applicationPrefs'
 
 // Everything the Chrome extension needs to fill an application form.
 // Auth is the regular session cookie: the extension calls this with
@@ -44,6 +45,8 @@ export async function GET() {
     noticePeriod: profile?.notice_period ?? '',
     coverLetterEs: profile?.cover_letter_es ?? '',
     coverLetterEn: profile?.cover_letter_en ?? '',
+    prefs: normalizePrefs(profile?.application_prefs),
+    savedAnswers: normalizeSavedAnswers(profile?.saved_answers),
     hasLlm: Boolean(search?.llm_provider),
     cv,
   })

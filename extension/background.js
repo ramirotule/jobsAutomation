@@ -2,7 +2,7 @@
 // Requests carry the user's session cookie, so they work while the user is
 // logged in to the app in this browser. Nothing is stored except the app URL.
 
-const DEFAULT_APP_URL = "http://localhost:3000";
+const DEFAULT_APP_URL = "https://buscatrabajo.vercel.app";
 
 async function appUrl() {
   const { appUrl } = await chrome.storage.sync.get("appUrl");
@@ -62,6 +62,9 @@ const handlers = {
       method: "POST",
       body: JSON.stringify({ questions, jobText, language }),
     });
+  },
+  saveAnswers({ answers }) {
+    return api("/api/extension/memory", { method: "POST", body: JSON.stringify({ answers }) });
   },
   trackApplication({ application }) {
     return api("/api/extension/applications", { method: "POST", body: JSON.stringify(application) });
