@@ -15,7 +15,7 @@ ENV CHROMEDRIVER_PATH=/usr/bin/chromedriver
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py boards.py ./
+COPY main.py boards.py ats.py ./
 
 EXPOSE 8000
 

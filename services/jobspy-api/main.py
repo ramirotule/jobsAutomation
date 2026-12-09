@@ -4,30 +4,9 @@ from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from jobspy import scrape_jobs
-from jobspy.jobs import Country
 import pandas as pd
 
 from boards import BOARDS, search_boards
-
-# python-jobspy's Country enum only covers ~65 countries. When scraping
-# worldwide-remote, LinkedIn's own per-listing location parser
-# (scrapers/linkedin/__init__.py:_get_location) calls Country.from_string()
-# on EACH job's own country text — if that job happens to be in a country
-# missing from the enum (Armenia, Bulgaria, Slovakia, etc. all aren't
-# there), it raises and aborts the ENTIRE scrape, not just that one job.
-# Patched here (not by editing the installed package) so the fix survives
-# a fresh `pip install -r requirements.txt` on redeploy.
-_original_country_from_string = Country.from_string.__func__
-
-
-def _safe_country_from_string(cls, country_str: str):
-    try:
-        return _original_country_from_string(cls, country_str)
-    except ValueError:
-        return cls.WORLDWIDE
-
-
-Country.from_string = classmethod(_safe_country_from_string)
 
 app = FastAPI(title="JobSpy API", version="1.0.0")
 
@@ -53,7 +32,7 @@ class SearchRequest(BaseModel):
     query: str = Field(default="frontend developer", description="Job title or search term")
     sites: list[str] = Field(
         default=["linkedin", "indeed", "glassdoor"],
-        description="Sites to search: linkedin, indeed, glassdoor, google, himalayas, getonboard, remotive, remoteok, weworkremotely",
+        description="Sites to search: linkedin, indeed, glassdoor, google, himalayas, getonboard, remotive, remoteok, weworkremotely, ats (company boards on Greenhouse/Lever/Ashby)",
     )
     location: str = Field(default="Remote", description="Location filter")
     is_remote: bool = Field(default=True, description="Remote jobs only")
@@ -195,6 +174,10 @@ def search_jobs(req: SearchRequest):
                     results_wanted=req.results_wanted,
                     hours_old=req.hours_old,
                     search_term=req.query,
+                    # Without this LinkedIn rows come back with no description,
+                    # so skill extraction and the Portuguese check see nothing.
+                    # Rows whose detail page gets rate-limited keep an empty one.
+                    fetch_description=True,
                 )
                 print(f"[{'+'.join(batch_sites)}] rows: {len(df_batch)}")
                 if not df_batch.empty:
@@ -228,7 +211,9 @@ def search_jobs(req: SearchRequest):
                     df_country = scrape_jobs(
                         site_name=["indeed"],
                         location=country,
-                        is_remote=req.is_remote,
+                        # Indeed's remote filter (jobspy >= 1.2) only trusts the
+                        # listing's attributes and misses "... - Remote" titles,
+                        # so remote is decided below from the title instead.
                         job_type="fulltime",
                         results_wanted=per_country_wanted,
                         hours_old=req.hours_old,
@@ -254,7 +239,7 @@ def search_jobs(req: SearchRequest):
         # Normalize and filter
         exclude_companies_set = set(c.lower().strip() for c in req.exclude_companies)
         exclude_locations_lower = [loc.lower() for loc in req.exclude_locations]
-        seen_companies: set[str] = set()
+        seen_jobs: set[tuple[str, str]] = set()
         results: list[dict] = []
 
         for _, row in df.iterrows():
@@ -269,11 +254,13 @@ def search_jobs(req: SearchRequest):
             if not title:
                 continue
 
-            # Deduplicate by company
+            # The same role shows up on several sites; different roles at one
+            # company are kept (company boards list many per company).
             company_key = company.lower().strip()
-            if company_key in seen_companies:
+            dedup_key = (company_key, re.sub(r"[^a-z0-9]+", " ", title.lower()).strip())
+            if dedup_key in seen_jobs:
                 continue
-            seen_companies.add(company_key)
+            seen_jobs.add(dedup_key)
 
             # Exclude blacklisted companies
             if company_key in exclude_companies_set:
@@ -281,7 +268,6 @@ def search_jobs(req: SearchRequest):
 
             # Exclude unwanted countries (matches full name, "..., BR" code, and
             # the "br.indeed.com" domain — see _location_excluded).
-            location_lower = location.lower()
             if _location_excluded(location, _clean(row, "job_url"), exclude_locations_lower):
                 continue
 
@@ -290,25 +276,17 @@ def search_jobs(req: SearchRequest):
                 if _is_portuguese(title, _clean(row, "description")):
                     continue
 
-            # Detect remote honestly, per row: prefer jobspy's own is_remote column
-            # (populated from the site's own data when available). LinkedIn never
-            # fills this column (always None), so fall back to a text heuristic —
-            # and check the TITLE too, not just location: sites commonly write
-            # "Remote" in the title (e.g. "Mobile Engineer (React Native) - Remote,
-            # Vietnam") rather than in the structured location field.
-            raw_is_remote = row.get("is_remote")
-            remote_keywords = ("remote", "remoto", "home office")
-            if pd.notnull(raw_is_remote):
-                is_remote_job = bool(raw_is_remote)
-            else:
-                title_lower = title.lower()
-                is_remote_job = any(
-                    kw in location_lower or kw in title_lower for kw in remote_keywords
-                )
+            modality = _modality(
+                site=_clean(row, "site"),
+                title=title,
+                location=location,
+                description=_clean(row, "description"),
+                raw_is_remote=row.get("is_remote"),
+            )
 
             # When remote-only was requested, actually enforce it instead of just
             # labeling every result "remote" regardless of the real job.
-            if req.is_remote and not is_remote_job:
+            if req.is_remote and modality != "remote":
                 continue
 
             # Parse salary
@@ -334,7 +312,7 @@ def search_jobs(req: SearchRequest):
                 "location": location,
                 "apply_url": _clean(row, "job_url") or "",
                 "description": description,
-                "modality": "remote" if is_remote_job else "onsite",
+                "modality": modality,
                 "posted_at": posted_at,
                 "salary_min": salary_min,
                 "salary_max": salary_max,
@@ -381,6 +359,81 @@ def _region_of(location: str, title: str) -> str:
     if _LATAM_RE.search(text):
         return "latam"
     return "other"
+
+
+# Sites scraped by jobspy. Their remote flag is a guess from the title and
+# location, so the description is read too. Job-board and ATS rows carry the
+# site's own structured remote/workplace field and are taken as they come.
+_JOBSPY_SITES = {"linkedin", "indeed", "glassdoor", "google"}
+
+_REMOTE_KEYWORDS = ("remote", "remoto", "home office")
+
+# Unambiguous: wins over any hybrid/office mention ("100% remote, optional
+# office in CABA").
+_REMOTE_STRONG = re.compile(
+    r"100\s?%\s?remot|\bfully[\s-]remote|\bfull[\s-]remote|\bremote[\s-]first|\bwork from anywhere"
+    r"|\btotalmente remot|\bdesde cualquier lugar",
+    re.IGNORECASE,
+)
+# "Hybrid" only as a work arrangement: "hybrid apps", "búsquedas híbridas" or
+# "metodologías híbridas" say nothing about where the job is done.
+_HYBRID = re.compile(
+    r"\bhybrid\b[\w\s&,/-]{0,25}?\b(role|position|work\w*|model|schedule|arrangement|mode|setup|policy)\b"
+    r"|\(\s*hybrid\s*\)|\b(modalidad|esquema|formato|trabajo)\s*:?\s*h[ií]brid[oa]\b"
+    r"|\bdays?\s+(a|per)\s+week\s+(in|at|from)\s+(the\s+|our\s+)?office\b|\bpresencial(es|idad)?\b",
+    re.IGNORECASE,
+)
+_ONSITE = re.compile(
+    r"\bon[\s-]?site\s+(role|position|work\w*)\b|\bwork(ing)?\s+(on[\s-]?site|from (the|our) office)\b"
+    r"|\(\s*on[\s-]?site\s*\)|\b100\s?%\s?presencial\b|\bmodalidad\s*:?\s*presencial\b",
+    re.IGNORECASE,
+)
+_REMOTE_WEAK = re.compile(
+    r"\b(remote|remot[oa]s?|remotely|remotamente|work from home|home office|trabajo a distancia)\b",
+    re.IGNORECASE,
+)
+
+# Locations LinkedIn uses for a whole country or region rather than a city.
+_COUNTRY_LEVEL = {name for name in _COUNTRY_CODES} | {"latin america", "latam", "south america"}
+
+
+def _modality_from_text(description: str) -> str | None:
+    """remote / hybrid / onsite as the description states it, None if it does not say."""
+    if not description:
+        return None
+    if _REMOTE_STRONG.search(description):
+        return "remote"
+    if _ONSITE.search(description):
+        return "onsite"
+    if _HYBRID.search(description):
+        return "hybrid"
+    if _REMOTE_WEAK.search(description):
+        return "remote"
+    return None
+
+
+def _modality(site: str, title: str, location: str, description: str, raw_is_remote) -> str:
+    """remote / hybrid / onsite for one listing.
+
+    1. The site's flag or the title/location say remote ("... - Remote").
+    2. Job-board and ATS rows: their structured flag is final.
+    3. jobspy rows: what the description says.
+    4. LinkedIn rows whose description says nothing: logged-out LinkedIn shows
+       no workplace type, but remote postings are listed at country level
+       ("Argentina") and office ones under a city ("Greater Buenos Aires"). In
+       a sample of 21 listings, none at country level was hybrid or on-site.
+    """
+    text = f"{location} {title}".lower()
+    if (pd.notnull(raw_is_remote) and bool(raw_is_remote)) or any(kw in text for kw in _REMOTE_KEYWORDS):
+        return "remote"
+    if site not in _JOBSPY_SITES:
+        return "onsite"
+    stated = _modality_from_text(description)
+    if stated:
+        return stated
+    if site == "linkedin" and location.strip().lower() in _COUNTRY_LEVEL:
+        return "remote"
+    return "onsite"
 
 
 def _extract_skills(text: str) -> list[str]:

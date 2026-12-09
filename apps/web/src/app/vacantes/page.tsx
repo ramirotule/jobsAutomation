@@ -966,6 +966,7 @@ const SOURCE_OPTIONS = [
   { value: 'remotive', label: 'Remotive' },
   { value: 'remoteok', label: 'Remote OK' },
   { value: 'weworkremotely', label: 'We Work Remotely' },
+  { value: 'ats', label: 'Empresas (Greenhouse · Lever · Ashby)' },
 ];
 
 function JobSearchModal({

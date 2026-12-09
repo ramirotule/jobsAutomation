@@ -20,6 +20,8 @@ import urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
+from ats import fetch_company_boards
+
 BOT_UA = "Mozilla/5.0 (compatible; job-board-fetcher/1.0)"
 BROWSER_UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -37,7 +39,18 @@ _LATAM = re.compile(
 _BRAZIL = re.compile(
     r"\b(brazil|brasil|sao paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|florianopolis|brasilia|recife|campinas)\b"
 )
+_OTHER_COUNTRY = re.compile(
+    r"\b(chile|colombia|mexico|peru|uruguay|paraguay|bolivia|ecuador|venezuela|costa rica|panama|guatemala|"
+    r"dominican republic|turkey|turkiye|india|philippines|poland|portugal|spain|germany|canada)\b"
+)
 _OPEN = re.compile(r"\b(worldwide|anywhere|global|globally|world|remote)\b")
+# A remote location that still names a place outside LatAm ("Remote - US",
+# "Home based - EMEA") is not open to Argentina.
+_ELSEWHERE = re.compile(
+    r"\b(us|usa|u\.s\.?|united states|canada|north america|uk|united kingdom|ireland|europe|emea|eu|apac|asia|"
+    r"india|germany|france|spain|portugal|netherlands|poland|australia|new zealand|japan|singapore|israel|"
+    r"philippines|africa|nigeria|kenya|est|pst|cet)\b"
+)
 _US_ONLY = re.compile(
     r"\b(us|u\.s\.|usa|united states)[- ]?(only|based|residents?|citizens?)\b"
     r"|\b(located|based|reside|residing|live) in the (us|u\.s\.|usa|united states)\b"
@@ -80,6 +93,9 @@ def classify_region(locations: list[str], title: str, description: str) -> tuple
 
     if _BRAZIL.search(title_plain) and not _ARGENTINA.search(title_plain) and not _LATAM.search(title_plain):
         return None, "rol para Brasil"
+    # "Senior Software Engineer (Chile)": hiring is tied to that country.
+    if _OTHER_COUNTRY.search(title_plain) and not _ARGENTINA.search(title_plain) and not _LATAM.search(title_plain):
+        return None, "rol para otro país"
 
     if _ARGENTINA.search(loc):
         if all(_ARGENTINA.search(_plain(item)) for item in locations):
@@ -92,7 +108,9 @@ def classify_region(locations: list[str], title: str, description: str) -> tuple
     if _BRAZIL.search(loc):
         return None, "solo Brasil"
 
-    is_open = not locations or all(_OPEN.search(_plain(item)) for item in locations)
+    is_open = not locations or all(
+        _OPEN.search(_plain(item)) and not _ELSEWHERE.search(_plain(item)) for item in locations
+    )
     if not is_open:
         return None, "fuera de región"
     if _US_ONLY.search(text):
@@ -108,7 +126,8 @@ def _get(url: str, browser: bool = False) -> bytes:
         return response.read()
 
 
-def _row(site, job_id, title, company, locations, url, description, posted, salary=(None, None), tags=()):
+def _row(site, job_id, title, company, locations, url, description, posted, salary=(None, None), tags=(),
+         currency="USD", is_remote=True):
     return {
         "id": str(job_id)[:200],
         "site": site,
@@ -120,8 +139,8 @@ def _row(site, job_id, title, company, locations, url, description, posted, sala
         "date_posted": posted,
         "min_amount": salary[0],
         "max_amount": salary[1],
-        "currency": "USD",
-        "is_remote": True,
+        "currency": currency,
+        "is_remote": is_remote,
         "tags": " ".join(str(tag) for tag in tags),
     }
 
@@ -232,13 +251,23 @@ def _weworkremotely(_query: str) -> list[dict]:
     return rows
 
 
+def _ats(_query: str) -> list[dict]:
+    return fetch_company_boards(_row)
+
+
 BOARDS = {
+    "ats": _ats,
     "himalayas": _himalayas,
     "getonboard": _getonboard,
     "remotive": _remotive,
     "remoteok": _remoteok,
     "weworkremotely": _weworkremotely,
 }
+
+
+# Company boards list only open roles, so their age says nothing about whether
+# the job is still available: they skip the hours_old cut.
+ATS_SITES = {"ats"}
 
 
 def _specific_words(query: str) -> list[str]:
@@ -254,7 +283,9 @@ def _matches_query(row: dict, query: str) -> bool:
     def has(word: str, text: str) -> bool:
         return re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", text) is not None
 
-    if any(has(w, title) for w in specific):
+    # Every specific word must be in the title: "react native" must not match
+    # "Head of AI-Native Operations" on "native" alone.
+    if all(has(w, title) for w in specific):
         return True
     # The term only shows up in the body: accept it for generic software titles,
     # not when the title is clearly about another role or stack.
@@ -281,7 +312,7 @@ def search_boards(sites: list[str], query: str, hours_old: int) -> list[dict]:
         site_kept = 0
         for row in rows:
             posted = row["date_posted"]
-            if posted is not None and posted.timestamp() < cutoff:
+            if site not in ATS_SITES and posted is not None and posted.timestamp() < cutoff:
                 continue
             if not row["title"] or not _matches_query(row, query):
                 continue
