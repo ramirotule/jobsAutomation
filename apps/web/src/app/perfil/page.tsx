@@ -33,6 +33,11 @@ const DEFAULT_FORM: ProfileForm = {
   alert_score_threshold: 75,
 };
 
+// LinkedIn limits connection notes to 200 characters on free accounts.
+const CONNECT_NOTE_LIMIT = 200;
+const DEFAULT_CONNECT_NOTE_EN =
+  "Hi! I'm a Senior Frontend Developer with 7+ years of experience and a strong background in React, React Native, and TypeScript. I'm open to new remote opportunities and would love to connect!";
+
 function PerfilPageContent() {
   const supabase = createClient();
   const searchParams = useSearchParams();
@@ -97,6 +102,10 @@ function PerfilPageContent() {
   const [dmES, setDmES] = useState("");
   const [dmEN, setDmEN] = useState("");
 
+  const [connectLang, setConnectLang] = useState<"es" | "en">("en");
+  const [connectES, setConnectES] = useState("");
+  const [connectEN, setConnectEN] = useState(DEFAULT_CONNECT_NOTE_EN);
+
   const [dm2Lang, setDM2Lang] = useState<"es" | "en">("en");
   const [dm2ES, setDm2ES] = useState("");
   const [dm2EN, setDm2EN] = useState("");
@@ -133,6 +142,8 @@ function PerfilPageContent() {
       setCoverEN(profile.cover_letter_en ?? "");
       setDmES(profile.dm_es ?? "");
       setDmEN(profile.dm_en ?? "");
+      setConnectES(profile.connect_note_es ?? "");
+      setConnectEN(profile.connect_note_en || DEFAULT_CONNECT_NOTE_EN);
       setDm2ES(profile.dm2_es ?? "");
       setDm2EN(profile.dm2_en ?? "");
       setAttachCv(profile.dm2_attach_cv ?? false);
@@ -347,6 +358,8 @@ function PerfilPageContent() {
         cover_letter_en: coverEN,
         dm_es: dmES,
         dm_en: dmEN,
+        connect_note_es: connectES,
+        connect_note_en: connectEN,
         dm2_es: dm2ES,
         dm2_en: dm2EN,
         dm2_attach_cv: attachCv,
@@ -405,6 +418,8 @@ function PerfilPageContent() {
   const setCoverLetter = (val: string) => coverLang === "es" ? setCoverES(val) : setCoverEN(val);
   const directMessage = dmLang === "es" ? dmES : dmEN;
   const setDirectMessage = (val: string) => dmLang === "es" ? setDmES(val) : setDmEN(val);
+  const connectNote = connectLang === "es" ? connectES : connectEN;
+  const setConnectNote = (val: string) => connectLang === "es" ? setConnectES(val) : setConnectEN(val);
   const directMail = dm2Lang === "es" ? dm2ES : dm2EN;
   const setDirectMail = (val: string) => dm2Lang === "es" ? setDm2ES(val) : setDm2EN(val);
 
@@ -765,6 +780,32 @@ function PerfilPageContent() {
                 isCopied={copied === 'pf'} 
                 onCopy={() => copyToClipboard(portfolio_url, 'pf')} 
               />
+            </div>
+
+            <div className="bg-white border border-gray-200 rounded-xl p-6">
+              <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-gray-700">Nota de conexión</h2>
+                  <LangToggle current={connectLang} onChange={setConnectLang} />
+                </div>
+                <button onClick={() => copyToClipboard(connectNote, "connect")} className="text-xs border border-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-50">
+                  {copied === "connect" ? "✓ Copiado" : "Copiar"}
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 mb-2">
+                El mensaje que mandás al agregar a un recruiter en LinkedIn.
+              </p>
+              <textarea
+                value={connectNote}
+                onChange={(e) => setConnectNote(e.target.value)}
+                rows={4}
+                className={`${inputCls} font-mono`}
+                placeholder="Hi! I'm a Senior Frontend Developer..."
+              />
+              <p className={`text-xs mt-1.5 text-right ${connectNote.length > CONNECT_NOTE_LIMIT ? "text-amber-600" : "text-gray-400"}`}>
+                {connectNote.length}/{CONNECT_NOTE_LIMIT}
+                {connectNote.length > CONNECT_NOTE_LIMIT && " · LinkedIn gratis corta las notas en 200 caracteres (Premium permite 300)"}
+              </p>
             </div>
 
             <div className="bg-white border border-gray-200 rounded-xl p-6">

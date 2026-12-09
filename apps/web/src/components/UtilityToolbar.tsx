@@ -13,6 +13,8 @@ export function UtilityToolbar() {
     portfolio: "",
     dm_es: "",
     dm_en: "",
+    connect_es: "",
+    connect_en: "",
     cover_es: "",
     cover_en: ""
   });
@@ -41,7 +43,7 @@ export function UtilityToolbar() {
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("first_name, last_name, linkedin_url, github_url, portfolio_url, dm_es, dm_en, cover_letter_es, cover_letter_en")
+          .select("*")
           .eq("id", user.id)
           .maybeSingle();
         
@@ -53,6 +55,8 @@ export function UtilityToolbar() {
             portfolio: profile.portfolio_url || "",
             dm_es: profile.dm_es || "",
             dm_en: profile.dm_en || "",
+            connect_es: profile.connect_note_es || "",
+            connect_en: profile.connect_note_en || "",
             cover_es: profile.cover_letter_es || "",
             cover_en: profile.cover_letter_en || "",
           });
@@ -81,6 +85,7 @@ export function UtilityToolbar() {
     {
       title: "Mensajes (ES)",
       items: [
+        { id: "cn-es", label: "Nota de conexión", value: userProfile.connect_es, icon: "🤝" },
         { id: "dm-es", label: "DM Corto", value: userProfile.dm_es, icon: "💬" },
         { id: "cl-es", label: "Cover Letter", value: userProfile.cover_es, icon: "📄" },
       ]
@@ -88,6 +93,7 @@ export function UtilityToolbar() {
     {
       title: "Messages (EN)",
       items: [
+        { id: "cn-en", label: "Connection note", value: userProfile.connect_en, icon: "🤝" },
         { id: "dm-en", label: "Short DM", value: userProfile.dm_en, icon: "🇬🇧" },
         { id: "cl-en", label: "Cover Letter", value: userProfile.cover_en, icon: "📝" },
       ]
