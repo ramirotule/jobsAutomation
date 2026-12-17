@@ -11,6 +11,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MobileMenuDrawer } from "@/components/MobileMenuDrawer";
 import { ApifyUsageBadge } from "@/components/ApifyUsageBadge";
+import { isDemoUser } from "@/lib/demo";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces" });
@@ -81,6 +82,14 @@ export default async function RootLayout({
         suppressHydrationWarning
       >
         <ThemeProvider>
+          {isDemoUser(user.email) && (
+            <div
+              role="status"
+              className="fixed right-4 bottom-20 lg:bottom-4 z-50 max-w-xs rounded-full border border-indigo-300 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-800 shadow-lg dark:border-indigo-700 dark:bg-gray-900 dark:text-indigo-200"
+            >
+              Modo demo · datos de ejemplo. La IA y el scraping están deshabilitados.
+            </div>
+          )}
           <div className="flex min-h-screen">
             <UtilityToolbar />
 

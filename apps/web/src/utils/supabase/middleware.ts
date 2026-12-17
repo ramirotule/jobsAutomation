@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { DEMO_BLOCKED_MESSAGE, isBlockedForDemo, isDemoUser } from "@/lib/demo";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -41,6 +42,11 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);
+  }
+
+  // La cuenta demo no puede usar rutas que llaman a servicios pagos.
+  if (user && isDemoUser(user.email) && isBlockedForDemo(request.nextUrl.pathname)) {
+    return NextResponse.json({ error: DEMO_BLOCKED_MESSAGE, demo: true }, { status: 403 });
   }
 
   // Si ya hay usuario e intenta ir a /login, lo mandamos al dashboard

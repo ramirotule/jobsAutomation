@@ -5,6 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import { signInUser, signUpUser } from "@/lib/supabase";
 import SignUpModal from "./SignUpModal";
 import { useRouter } from "next/navigation";
+import { DEMO_EMAIL, DEMO_ENABLED, DEMO_PASSWORD } from "@/lib/demo";
 
 export default function AuthForm() {
   const router = useRouter();
@@ -16,16 +17,13 @@ export default function AuthForm() {
   const [showSignUp, setShowSignUp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async (e?: React.FormEvent, credentials?: { email: string; password: string }) => {
+    e?.preventDefault();
     setLoading(true);
     setMessage("");
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const { error } = await supabase.auth.signInWithPassword(credentials ?? { email, password });
 
       if (error) throw error;
 
@@ -112,6 +110,22 @@ export default function AuthForm() {
             {loading ? "Procesando..." : "Iniciar Sesión"}
           </button>
         </form>
+
+        {DEMO_ENABLED && (
+          <div className="mt-4">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleLogin(undefined, { email: DEMO_EMAIL, password: DEMO_PASSWORD })}
+              className="w-full py-3 rounded-xl border-2 border-indigo-600 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-50 dark:hover:bg-slate-800 transition-all active:scale-[0.97] disabled:opacity-50"
+            >
+              Probar demo
+            </button>
+            <p className="mt-2 text-center text-xs text-slate-500">
+              Entrá sin registrarte, con datos de ejemplo.
+            </p>
+          </div>
+        )}
 
         {message && (
           <div
